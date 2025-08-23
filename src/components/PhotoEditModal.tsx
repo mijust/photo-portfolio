@@ -49,9 +49,6 @@ export default function PhotoEditModal({ photo, onClose, onUpdate }: PhotoEditMo
     setIsSaving(true)
     
     try {
-      // Simulate save delay
-      await new Promise(resolve => setTimeout(resolve, 1000))
-      
       const updatedPhoto: Photo = {
         ...photo,
         title: formData.title,
@@ -62,10 +59,24 @@ export default function PhotoEditModal({ photo, onClose, onUpdate }: PhotoEditMo
         tags: formData.tags,
         featured: formData.featured
       }
+
+      const response = await fetch(`/api/photos/${photo.id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(updatedPhoto),
+      })
+
+      if (!response.ok) {
+        throw new Error('Failed to save photo')
+      }
       
-      onUpdate(updatedPhoto)
+      const savedPhoto = await response.json()
+      onUpdate(savedPhoto)
     } catch (error) {
       console.error('Save failed:', error)
+      // Optionally, show an error message to the user
     } finally {
       setIsSaving(false)
     }

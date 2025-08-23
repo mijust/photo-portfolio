@@ -1,16 +1,16 @@
 'use client'
 
-import { useState, useRef, useCallback } from 'react'
+import { useState, useRef, useCallback, useEffect } from 'react'
 import { motion } from 'framer-motion'
 import { Plus, Upload, Settings, Users, BarChart3, Edit, Trash2, Eye, Search, Filter, Grid, List, Image as ImageIcon, Calendar, MapPin, Tag, Camera } from 'lucide-react'
 import { Photo } from '@/types/photo'
-import { photos as initialPhotos } from '@/data/photos'
 import PhotoUploadModal from './PhotoUploadModal'
 import PhotoEditModal from './PhotoEditModal'
 
 export default function AdminPanel() {
   const [activeTab, setActiveTab] = useState('photos')
-  const [photos, setPhotos] = useState<Photo[]>(initialPhotos)
+  const [photos, setPhotos] = useState<Photo[]>([])
+  const [isLoading, setIsLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState('')
   const [selectedCategory, setSelectedCategory] = useState('all')
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid')
@@ -19,6 +19,24 @@ export default function AdminPanel() {
   const [editingPhoto, setEditingPhoto] = useState<Photo | null>(null)
   const [selectedPhotos, setSelectedPhotos] = useState<string[]>([])
   const fileInputRef = useRef<HTMLInputElement>(null)
+
+  const fetchPhotos = useCallback(async () => {
+    try {
+      setIsLoading(true)
+      const response = await fetch('/api/photos')
+      const data = await response.json()
+      setPhotos(data)
+    } catch (error) {
+      console.error('Failed to fetch photos:', error)
+      // Optionally, show an error message to the user
+    } finally {
+      setIsLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    fetchPhotos()
+  }, [fetchPhotos])
 
   const tabs = [
     { id: 'photos', label: 'Photos', icon: Upload },
@@ -36,35 +54,46 @@ export default function AdminPanel() {
     return matchesSearch && matchesCategory
   })
 
-  const handlePhotoUpload = useCallback((newPhoto: Photo) => {
-    setPhotos(prev => [...prev, newPhoto])
+  const handlePhotoUpload = useCallback(async (newPhoto: Photo) => {
+    // This will be handled by the modal, which will then refetch
+    await fetchPhotos()
     setShowUploadModal(false)
-  }, [])
+  }, [fetchPhotos])
 
   const handlePhotoEdit = useCallback((photo: Photo) => {
     setEditingPhoto(photo)
     setShowEditModal(true)
   }, [])
 
-  const handlePhotoUpdate = useCallback((updatedPhoto: Photo) => {
-    setPhotos(prev => prev.map(p => p.id === updatedPhoto.id ? updatedPhoto : p))
+  const handlePhotoUpdate = useCallback(async (updatedPhoto: Photo) => {
+    await fetchPhotos()
     setShowEditModal(false)
     setEditingPhoto(null)
-  }, [])
+  }, [fetchPhotos])
 
-  const handlePhotoDelete = useCallback((photoId: string) => {
+  const handlePhotoDelete = useCallback(async (photoId: string) => {
     if (confirm('Are you sure you want to delete this photo?')) {
-      setPhotos(prev => prev.filter(p => p.id !== photoId))
-      setSelectedPhotos(prev => prev.filter(id => id !== photoId))
+      try {
+        await fetch(`/api/photos/${photoId}`, { method: 'DELETE' })
+        await fetchPhotos()
+        setSelectedPhotos(prev => prev.filter(id => id !== photoId))
+      } catch (error) {
+        console.error('Failed to delete photo:', error)
+      }
     }
-  }, [])
+  }, [fetchPhotos])
 
-  const handleBulkDelete = useCallback(() => {
+  const handleBulkDelete = useCallback(async () => {
     if (confirm(`Are you sure you want to delete ${selectedPhotos.length} selected photos?`)) {
-      setPhotos(prev => prev.filter(p => !selectedPhotos.includes(p.id)))
-      setSelectedPhotos([])
+      try {
+        await Promise.all(selectedPhotos.map(id => fetch(`/api/photos/${id}`, { method: 'DELETE' })))
+        await fetchPhotos()
+        setSelectedPhotos([])
+      } catch (error) {
+        console.error('Failed to delete photos:', error)
+      }
     }
-  }, [selectedPhotos])
+  }, [selectedPhotos, fetchPhotos])
 
   const togglePhotoSelection = useCallback((photoId: string) => {
     setSelectedPhotos(prev => 

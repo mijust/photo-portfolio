@@ -16,6 +16,9 @@ export const metadata: Metadata = {
   }
 }
 
+import Navigation from '@/components/Navigation'
+import Providers from '@/components/Providers'
+
 export default function RootLayout({
   children,
 }: {
@@ -24,7 +27,15 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className={inter.className}>
-        {children}
+        <Providers>
+          <div className="flex flex-col min-h-screen">
+            <Navigation />
+            <main className="flex-grow">{children}</main>
+            <footer className="bg-gray-800 text-white p-4 text-center">
+              <p>© 2024 Urban Pixels. All rights reserved.</p>
+            </footer>
+          </div>
+        </Providers>
       </body>
     </html>
   )

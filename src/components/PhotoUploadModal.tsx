@@ -154,24 +154,28 @@ export default function PhotoUploadModal({ onClose, onUpload }: PhotoUploadModal
     setUploadProgress(0)
 
     try {
-      // Simulate upload progress
-      const progressInterval = setInterval(() => {
-        setUploadProgress(prev => {
-          if (prev >= 90) {
-            clearInterval(progressInterval)
-            return 90
-          }
-          return prev + 10
-        })
-      }, 200)
+      // Step 1: Upload the file
+      const formData = new FormData()
+      formData.append('file', currentFile)
+      formData.append('category', photoData.category)
 
-      // Simulate processing time
-      await new Promise(resolve => setTimeout(resolve, 2000))
-      
-      const newPhoto: Photo = {
+      const uploadResponse = await fetch('/api/upload', {
+        method: 'POST',
+        body: formData,
+      })
+
+      if (!uploadResponse.ok) {
+        throw new Error('File upload failed')
+      }
+
+      const uploadResult = await uploadResponse.json()
+      setUploadProgress(50)
+
+      // Step 2: Create the photo metadata
+      const newPhoto: Omit<Photo, 'id'> & { id?: string } = {
         id: Date.now().toString(),
         title: photoData.title,
-        src: currentFile.preview || URL.createObjectURL(currentFile),
+        src: uploadResult.path,
         alt: photoData.description || photoData.title,
         category: photoData.category,
         location: photoData.location || undefined,
@@ -180,7 +184,7 @@ export default function PhotoUploadModal({ onClose, onUpload }: PhotoUploadModal
         tags: photoData.tags,
         featured: photoData.featured,
         exif: {
-          camera: 'Sony A7IV',
+          camera: 'Sony A7IV', // This would be extracted in a real app
           lens: '35mm f/1.8',
           focalLength: '35mm',
           aperture: '2.8',
@@ -189,13 +193,24 @@ export default function PhotoUploadModal({ onClose, onUpload }: PhotoUploadModal
         }
       }
 
-      clearInterval(progressInterval)
+      const createResponse = await fetch('/api/photos', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(newPhoto),
+      })
+
+      if (!createResponse.ok) {
+        throw new Error('Failed to create photo metadata')
+      }
+      
+      const createdPhoto = await createResponse.json()
       setUploadProgress(100)
-      
-      // Wait a bit to show 100% progress
+
       await new Promise(resolve => setTimeout(resolve, 500))
-      
-      onUpload(newPhoto)
+
+      onUpload(createdPhoto)
       
       // If multiple files, move to next file
       if (currentFileIndex < selectedFiles.length - 1) {
@@ -217,6 +232,7 @@ export default function PhotoUploadModal({ onClose, onUpload }: PhotoUploadModal
       }
     } catch (error) {
       console.error('Upload failed:', error)
+      // Optionally, show an error message to the user
       setIsProcessing(false)
       setUploadProgress(0)
     }
